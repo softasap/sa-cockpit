@@ -1,0 +1,68 @@
+---
+# Verify playbook for the docker scenario (what CI runs).
+# geerlingguy containers run systemd as PID1 (safe cgroup-v2 recipe), so
+# cockpit.socket activation + the GOLD web probe work in-container — the
+# same acceptance as the default scenario.
+- name: Verify cockpit installation (docker)
+  hosts: all
+  gather_facts: true
+  become: true
+  tasks:
+    - name: Verify | Display role under test
+      ansible.builtin.debug:
+        var: role_under_test
+
+    - name: Verify | Collect package facts
+      ansible.builtin.package_facts:
+        manager: auto
+
+    - name: Verify | Assert cockpit package set present
+      ansible.builtin.assert:
+        that:
+          - "'cockpit' in ansible_facts.packages"
+          - "'cockpit-bridge' in ansible_facts.packages"
+        fail_msg: "the cockpit package set is not installed"
+        success_msg: "cockpit package set installed (cockpit + bridge)"
+
+    - name: Verify | Assert cockpit.socket is active (systemd)
+      ansible.builtin.command: systemctl is-active cockpit.socket
+      changed_when: false
+      register: cockpit_socket_active
+      # noqa: command-instead-of-module
+
+    - name: Verify | Assert cockpit.socket active
+      ansible.builtin.assert:
+        that:
+          - cockpit_socket_active.stdout | trim == 'active'
+        fail_msg: "cockpit.socket is not active"
+        success_msg: "cockpit.socket is active (systemd socket activation)"
+
+    - name: Verify | Collect TCP listeners
+      ansible.builtin.command: ss -tln
+      changed_when: false
+      register: cockpit_listeners
+
+    - name: Verify | Assert 9090/tcp listener bound
+      ansible.builtin.assert:
+        that:
+          - "':9090' in cockpit_listeners.stdout"
+        fail_msg: "no listener bound on 9090/tcp"
+        success_msg: "cockpit listener bound on 9090/tcp"
+
+    - name: Verify | GOLD web probe | the console answers over https
+      ansible.builtin.uri:
+        url: "https://127.0.0.1:9090/"
+        validate_certs: false
+        status_code: [200, 301, 302, 401]
+      become: true
+      register: cockpit_web_probe
+      retries: 3
+      delay: 3
+
+    - name: Verify | GOLD | Assert the console answered
+      ansible.builtin.debug:
+        msg: "cockpit console answered over https://127.0.0.1:9090/ (HTTP {{ cockpit_web_probe.status }})"
+
+    - name: Verify | Report cockpit versions
+      ansible.builtin.debug:
+        msg: "cockpit {{ ansible_facts.packages['cockpit'][0].version | default('n/a') }} / bridge {{ ansible_facts.packages['cockpit-bridge'][0].version | default('n/a') }}"

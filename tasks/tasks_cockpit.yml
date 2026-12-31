@@ -1,16 +1,36 @@
 ---
+# Cockpit web console. FIX vs legacy: the description said "Microsoft
+# cross-platform code editor" (copy-paste from a VS Code role) — corrected.
+# The legacy enable task was an RHEL-only `systemctl enable --now` shell with
+# skip_ansible_lint; the socket now comes from the distro package everywhere
+# and is enabled via the service module on ALL supported families.
 
-  - name: Cockpit | Install Cockpit
-    package: name="cockpit" state="present"
-    become: yes
+  - name: Cockpit | Install package (Debian/Ubuntu)
+    ansible.builtin.apt:
+      name: cockpit
+      state: present
+    become: true
+    when: ansible_os_family == 'Debian'
     tags:
       - cockpit
 
-  - name: Cockpit | Enable (fedora, redhat, centos)
-    shell: systemctl enable --now cockpit.socket
-    become: yes
-    when: (ansible_distribution == 'RedHat' or ansible_distribution == 'CentOS' or ansible_distribution == 'Fedora') and docker_test is not defined
+  - name: Cockpit | Install package (EL9, AppStream)
+    ansible.builtin.package:
+      name: cockpit
+      state: present
+    become: true
+    when: ansible_os_family == 'RedHat'
     tags:
       - cockpit
-      - skip_ansible_lint
 
+  - name: Cockpit | Enable and start the cockpit socket
+    # systemd socket activation: cockpit.socket listens on 9090 and spawns
+    # the bridge on first connection. works on every supported family and
+    # inside containers with systemd as PID1
+    ansible.builtin.service:
+      name: cockpit.socket
+      state: started
+      enabled: true
+    become: true
+    tags:
+      - cockpit

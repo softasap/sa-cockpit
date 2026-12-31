@@ -1,4 +1,7 @@
 ---
 # tasks file for sa-cockpit
 
-  - include: tasks_cockpit.yml
+  - name: Cockpit | Load platform tasks
+    ansible.builtin.include_tasks: tasks_cockpit.yml
+    tags:
+      - cockpit
