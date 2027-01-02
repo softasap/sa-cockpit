@@ -1,28 +1,33 @@
 ---
-- hosts: www
-
-  vars:
-    - root_dir: ..
-
+- name: Provision box with cockpit web console
+  hosts: www
+  gather_facts: false
 
   pre_tasks:
-    - debug: msg="Pre tasks section"
+    - name: Pre tasks section
+      ansible.builtin.debug:
+        msg: "Pre tasks section"
+
+    - name: ANSIBLE PYTHON | install python 3 fallback if needed
+      ansible.builtin.raw: test -e /usr/bin/python3 || (apt-get -qqy update && apt-get install -qy python3-minimal)
+      become: true
+      changed_when: false
+
+    - name: UNPRIVILEGED USERS | Get acl dependency (ansible unprivileged user operations magic)
+      ansible.builtin.apt:
+        name: acl
+        update_cache: true
+        cache_valid_time: 86400
+      become: true
+
+    - name: Gather facts
+      ansible.builtin.setup:
+      tags: always
 
   roles:
-     - {
-         role: "sa-nginx"
-       }
-     - {
-         role: "sa-cockpit"
-       }
-
+    - role: sa_cockpit
 
   tasks:
-
-    - debug: msg="Tasks section"
-
-    - template: src="{{root_dir}}/templates/nginx.conf.j2" dest="/etc/nginx/sites-enabled/cockpit"
-      become: yes
-
-    - service: name="nginx" state="restarted"
-      become: yes
+    - name: Tasks section
+      ansible.builtin.debug:
+        msg: "Tasks section"

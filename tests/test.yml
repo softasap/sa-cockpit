@@ -1,30 +1,9 @@
 ---
-- hosts: all
-
-  pre_tasks:
-
-    - name: TRAVIS TEST | Ensure multiverse repo is enabled
-      apt_repository:
-        repo: "{{item}}"
-        update_cache: false
-      register: multiverse_installed
-      when: ansible_distribution == 'Ubuntu'
-      become: yes
-      with_items:
-        - 'deb http://archive.ubuntu.com/ubuntu {{ansible_distribution_release}} multiverse'
-        - 'deb-src http://archive.ubuntu.com/ubuntu {{ansible_distribution_release}} multiverse'
-        - 'deb http://archive.ubuntu.com/ubuntu {{ansible_distribution_release}}-updates multiverse'
-        - 'deb-src http://archive.ubuntu.com/ubuntu {{ansible_distribution_release}}-updates multiverse'
-
-    - apt:
-        update_cache: true
-      when: ansible_distribution == 'Ubuntu' and multiverse_installed is changed
-      become: yes
-
-  roles:
-    - {
-        role: "role_under_test",
-        extra_extension_params: "--user-data-dir /home/root/.code-root-user-data", 
-        docker_test: true
-      }
-
+- name: Converge legacy test playbook
+  hosts: all
+  vars:
+    ansible_python_interpreter: auto
+  tasks:
+    - name: Apply role under test
+      ansible.builtin.include_role:
+        name: "{{ role_under_test | default('role_under_test') }}"
